@@ -10,6 +10,14 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from auth import (
+    add_user_history,
+    authenticate_user,
+    clear_user_history,
+    get_user_history,
+    register_user,
+    save_user_threshold,
+)
 from router import (
     LOW_CONFIDENCE_THRESHOLD,
     explain_prediction,
@@ -125,16 +133,23 @@ def record_history(result: dict, threshold: float) -> None:
         if result["is_oov"]
         else ("1-Token" if result.get("is_weak_match") else ("Low Conf" if needs_review else "Auto"))
     )
-    st.session_state["history"].insert(
-        0,
-        {
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "question": result["question"],
-            "topic": result["topic"],
-            "confidence": f"{result['confidence']:.1%}",
-            "status": flag,
-        },
-    )
+    entry = {
+        "time": datetime.now().strftime("%H:%M:%S"),
+        "question": result["question"],
+        "topic": result["topic"],
+        "confidence": f"{result['confidence']:.1%}",
+        "status": flag,
+    }
+    st.session_state["history"].insert(0, entry)
+    user = st.session_state.get("auth_user")
+    if user:
+        add_user_history(
+            user_id=int(user["id"]),
+            question=result["question"],
+            topic=result["topic"],
+            confidence=float(result["confidence"]),
+            status=flag,
+        )
 
 
 def render_probability_bars(probabilities: dict[str, float], winner: str) -> None:
@@ -443,6 +458,53 @@ if "batch_text_input" not in st.session_state:
     st.session_state["batch_text_input"] = MIXED_BATCH_TEXT
 if "threshold_slider" not in st.session_state:
     st.session_state["threshold_slider"] = LOW_CONFIDENCE_THRESHOLD
+if "auth_user" not in st.session_state:
+    st.session_state["auth_user"] = None
+if "auth_error" not in st.session_state:
+    st.session_state["auth_error"] = ""
+if "auth_notice" not in st.session_state:
+    st.session_state["auth_notice"] = ""
+
+
+def sign_out_user() -> None:
+    st.session_state["auth_user"] = None
+    st.session_state["history"] = []
+    st.session_state["threshold_slider"] = LOW_CONFIDENCE_THRESHOLD
+    st.session_state["auth_error"] = ""
+    st.session_state["auth_notice"] = "Signed out."
+
+
+def handle_login_submit() -> None:
+    st.session_state["auth_error"] = ""
+    st.session_state["auth_notice"] = ""
+    try:
+        u = authenticate_user(
+            st.session_state.get("a4_l_email", ""),
+            st.session_state.get("a4_l_pass", ""),
+        )
+        st.session_state["auth_user"] = u
+        st.session_state["threshold_slider"] = float(u["threshold"])
+        st.session_state["history"] = get_user_history(int(u["id"]))
+        st.session_state["auth_notice"] = f"Signed in as {u['name']}."
+    except ValueError as exc:
+        st.session_state["auth_error"] = str(exc)
+
+
+def handle_register_submit() -> None:
+    st.session_state["auth_error"] = ""
+    st.session_state["auth_notice"] = ""
+    try:
+        u = register_user(
+            st.session_state.get("a4_r_name", ""),
+            st.session_state.get("a4_r_email", ""),
+            st.session_state.get("a4_r_pass", ""),
+        )
+        st.session_state["auth_user"] = u
+        st.session_state["threshold_slider"] = float(u["threshold"])
+        st.session_state["history"] = []
+        st.session_state["auth_notice"] = f"Account created and signed in as {u['name']}."
+    except ValueError as exc:
+        st.session_state["auth_error"] = str(exc)
 
 
 def select_sample(sample_text: str) -> None:
@@ -457,8 +519,40 @@ def load_batch_preset(preset_text: str) -> None:
     """Update batch textarea via callback before widget instantiation."""
     st.session_state["batch_text_input"] = preset_text
 
-tab_router, tab_batch, tab_eval, tab_data = st.tabs(
-    ["🧭 Live Router", "📦 Batch Router", "📊 Model Evaluation", "🗂️ Dataset Explorer"]
+
+# ---------------- ACCOUNT STATUS BAR ----------------
+auth_user = st.session_state.get("auth_user")
+bar_left, bar_right = st.columns([3.4, 1])
+with bar_left:
+    if auth_user:
+        st.markdown(
+            f"""
+            <div style="background:#FFFFFF; border:1px solid #BFDBFE; border-left:4px solid #2563EB;
+                        border-radius:12px; padding:0.65rem 1rem; font-size:0.88rem; color:#0B1220;">
+                <strong>Signed in as {html.escape(auth_user['name'])}</strong>
+                <span style="color:#64748B;">({html.escape(auth_user['email'])})</span>
+                &middot; <span style="color:#047857; font-weight:600;">SQLite Workspace Synced</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <div style="background:#FFFFFF; border:1px solid #D8E1F2; border-radius:12px;
+                        padding:0.65rem 1rem; font-size:0.88rem; color:#475569;">
+                <strong style="color:#0B1220;">Open Workspace</strong> &middot;
+                Use the <strong>🔐 Account</strong> tab to sign in or register and persist your triage log in SQLite.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+with bar_right:
+    if auth_user:
+        st.button("Sign out", key="btn_signout", width="stretch", on_click=sign_out_user)
+
+tab_router, tab_batch, tab_eval, tab_data, tab_account = st.tabs(
+    ["🧭 Live Router", "📦 Batch Router", "📊 Model Evaluation", "🗂️ Dataset Explorer", "🔐 Account"]
 )
 
 # ---------------- TAB 1: LIVE ROUTER ----------------
@@ -477,6 +571,9 @@ with tab_router:
                 key="threshold_slider",
                 help="Predictions below this confidence (or matching <= 1 token) are flagged for TA review.",
             )
+            if auth_user and abs(float(threshold) - float(auth_user["threshold"])) > 1e-6:
+                save_user_threshold(int(auth_user["id"]), float(threshold))
+                auth_user["threshold"] = float(threshold)
 
             with st.form("route_form", clear_on_submit=False):
                 question = st.text_area(
@@ -491,7 +588,9 @@ with tab_router:
 
             if cleared:
                 st.session_state["history"] = []
-                st.toast("Session routing log cleared.")
+                if auth_user:
+                    clear_user_history(int(auth_user["id"]))
+                st.toast("Triage log cleared.")
 
             if submitted:
                 cleaned = question.strip()
@@ -701,6 +800,54 @@ with tab_data:
             'print(details["is_weak_match"], details["needs_review"])  # -> True True',
             language="python",
         )
+
+# ---------------- TAB 5: ACCOUNT ----------------
+with tab_account:
+    if st.session_state.get("auth_error"):
+        st.error(st.session_state["auth_error"])
+    if st.session_state.get("auth_notice"):
+        st.success(st.session_state["auth_notice"])
+
+    current_user = st.session_state.get("auth_user")
+    if current_user:
+        with st.container(border=True):
+            st.markdown(f"##### Account Profile &middot; {html.escape(current_user['name'])}")
+            st.write(f"**Email:** `{current_user['email']}`")
+            st.write(f"**Saved Confidence Threshold:** `{float(st.session_state['threshold_slider']):.0%}`")
+            st.write(f"**Saved Triage Records:** `{len(st.session_state['history'])}`")
+            st.button("Sign out", key="btn_tab_signout", type="primary", on_click=sign_out_user)
+    else:
+        col_login, col_reg = st.columns(2, gap="large")
+        with col_login:
+            with st.container(border=True):
+                st.markdown("##### Sign In")
+                with st.form("a4_login_form"):
+                    st.text_input("Email address", key="a4_l_email", placeholder="you@college.edu")
+                    st.text_input("Password", type="password", key="a4_l_pass")
+                    st.form_submit_button(
+                        "Sign In",
+                        type="primary",
+                        width="stretch",
+                        on_click=handle_login_submit,
+                    )
+        with col_reg:
+            with st.container(border=True):
+                st.markdown("##### Create Account")
+                with st.form("a4_register_form"):
+                    st.text_input("Full name", key="a4_r_name", placeholder="Ananya Sharma")
+                    st.text_input("Email address", key="a4_r_email", placeholder="ananya@college.edu")
+                    st.text_input(
+                        "Password (6+ characters)",
+                        type="password",
+                        key="a4_r_pass",
+                        help="Hashed with PBKDF2-HMAC-SHA256 + 16-byte random salt.",
+                    )
+                    st.form_submit_button(
+                        "Create Account",
+                        type="primary",
+                        width="stretch",
+                        on_click=handle_register_submit,
+                    )
 
 st.markdown(
     """

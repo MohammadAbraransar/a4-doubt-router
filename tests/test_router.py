@@ -77,3 +77,31 @@ def test_route_batch_skips_empty_lines_and_tags_status():
     assert len(results) == 2
     assert results[0]["topic"] == "Python basics"
     assert results[1]["status"] == "1-Token Match — TA Review"
+
+
+def test_auth_register_authenticate_and_persist_history(tmp_path, monkeypatch):
+    import auth
+
+    monkeypatch.setenv("A4_AUTH_DB", str(tmp_path / "test_users.db"))
+    user = auth.register_user("Ananya Sharma", "Ananya@College.EDU", "secret123")
+    assert user["email"] == "ananya@college.edu"
+
+    # Duplicate registration fails
+    with pytest.raises(ValueError, match="already exists"):
+        auth.register_user("Ananya Copy", "ananya@college.edu", "secret123")
+
+    # Wrong password rejected
+    with pytest.raises(ValueError, match="Invalid email or password"):
+        auth.authenticate_user("ananya@college.edu", "wrongpass")
+
+    # Correct login succeeds
+    logged = auth.authenticate_user("ANANYA@college.edu", "secret123")
+    assert logged["id"] == user["id"]
+
+    # History & threshold persist cleanly
+    auth.save_user_threshold(user["id"], 0.7)
+    auth.add_user_history(user["id"], "What is a tuple?", "Python basics", 0.63, "Auto")
+    hist = auth.get_user_history(user["id"])
+    assert len(hist) == 1
+    assert hist[0]["question"] == "What is a tuple?"
+    assert auth.authenticate_user("ananya@college.edu", "secret123")["threshold"] == 0.7
