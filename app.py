@@ -1,16 +1,23 @@
-"""One-page Streamlit demo for the Consistency.AI Doubt Router (A4)."""
+"""Advanced one-page Streamlit workspace for the Consistency.AI Doubt Router (A4)."""
 
 from __future__ import annotations
 
+import html
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from router import route_with_confidence
+from router import (
+    LOW_CONFIDENCE_THRESHOLD,
+    explain_prediction,
+    route_batch,
+)
 
 ROOT = Path(__file__).resolve().parent
+DATA_PATH = ROOT / "data" / "student_doubts.csv"
 METRICS_PATH = ROOT / "artifacts" / "metrics.json"
 CM_PATH = ROOT / "artifacts" / "confusion_matrix.png"
 
@@ -18,126 +25,595 @@ TOPIC_META = {
     "Python basics": {
         "color": "#2563EB",
         "bg": "#EFF6FF",
-        "note": "Syntax, data types, loops, functions, OOP, files, and debugging.",
+        "border": "#BFDBFE",
+        "icon": "🐍",
+        "note": "Syntax, data types, loops, functions, OOP, exceptions, file I/O, and debugging.",
     },
     "DSA": {
         "color": "#0284C7",
         "bg": "#E0F2FE",
-        "note": "Data structures, algorithms, complexity analysis, and problem-solving patterns.",
+        "border": "#7DD3FC",
+        "icon": "🧩",
+        "note": "Data structures, algorithms, Big-O complexity, and problem-solving patterns.",
     },
     "Aptitude": {
         "color": "#0F766E",
-        "bg": "#CCFBF1",
+        "bg": "#ECFDF5",
+        "border": "#99F6E4",
+        "icon": "📐",
         "note": "Quantitative math, probability, combinatorics, series, and logical reasoning.",
     },
 }
 
-SAMPLE_DOUBTS = [
-    "Why does list.append() return None in Python?",
-    "How do I detect a cycle in a linked list using two pointers?",
-    "A shirt marked at Rs 800 is sold at 20% discount. What is the selling price?",
-    "How do I find the frequency of elements in a list with minimal code?",
-    "How do I check if a string is a palindrome using slicing?",
-    "How many permutations can be formed from the letters of APPLE?",
+STANDARD_SAMPLES = [
+    ("Python", "Why does list.append() return None when I assign it back to my variable?"),
+    ("DSA", "How do I detect a cycle in a linked list using Floyd's slow and fast pointers?"),
+    ("Aptitude", "A shirt marked at Rs 800 is sold at 20% discount. What is the selling price?"),
 ]
 
+TRICKY_SAMPLES = [
+    ("Cross-topic", "How do I join a list of words into one string separated by commas?"),
+    ("Polysemy", "In a certain code, CAT is written as DBU. How is DOG written in that code?"),
+    ("OOV Test", "How many diagonals does a regular octagon have?"),
+]
+
+ERROR_REASONS = {
+    "Statements: All pens are books. Some books are bags. Does it follow that some pens are bags?": (
+        "Single filler-word match ('does')",
+        "Scikit-learn's English stopword list keeps 'does'. Because no syllogism words appeared in training, "
+        "'does' gets L2-normalized weight 1.0 and dominates toward Python basics ('Why does...', 'What does...').",
+    ),
+    "How many diagonals does a regular octagon have?": (
+        "Single filler-word match ('does')",
+        "Geometry terms ('diagonals', 'regular', 'octagon') were unseen in training. Only 'does' matched, "
+        "producing the exact same 63.0% Python basics prediction as the syllogism question.",
+    ),
+    "In a certain code, CAT is written as DBU. How is DOG written in that code?": (
+        "Polysemous keyword ('code')",
+        "The word 'code' correlates strongly with Python questions in the training set, confusing a coding-decoding "
+        "logical reasoning puzzle with programming.",
+    ),
+    "How do I join a list of words into one string separated by commas?": (
+        "Shared Python / DSA vocabulary",
+        "Unigrams 'list' and 'string' appear heavily in DSA questions ('linked list', 'permutations of a string'), "
+        "tipping a razor-thin 41.6% vs 39.3% prediction toward DSA.",
+    ),
+    "How do I format floating point numbers to two decimal places using an f-string?": (
+        "Sparse Python-specific vocabulary",
+        "Tokens like 'floating', 'decimal', and 'f-string' were unseen in the small split, leaving 'string' and "
+        "'using' to pull the linear model toward DSA.",
+    ),
+}
+
+
+@st.cache_data
+def load_dataset() -> pd.DataFrame:
+    return pd.read_csv(DATA_PATH)
+
+
+@st.cache_data
+def load_metrics() -> dict | None:
+    if not METRICS_PATH.exists():
+        return None
+    return json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+
+
+def render_probability_bars(probabilities: dict[str, float], winner: str) -> None:
+    ordered = sorted(probabilities.items(), key=lambda kv: kv[1], reverse=True)
+    rows_html = []
+    for topic, prob in ordered:
+        meta = TOPIC_META[topic]
+        bar_color = meta["color"] if topic == winner else "#94A3B8"
+        label_weight = "700" if topic == winner else "500"
+        pct = round(prob * 100, 1)
+        rows_html.append(
+            f"""
+            <div style="margin-bottom:0.65rem;">
+                <div style="display:flex; justify-content:space-between; font-size:0.88rem; margin-bottom:0.25rem; color:#0B1220; font-weight:{label_weight};">
+                    <span>{meta['icon']} {html.escape(topic)}</span>
+                    <span>{pct:.1f}%</span>
+                </div>
+                <div style="height:10px; background:#E2E8F0; border-radius:999px; overflow:hidden;">
+                    <div style="width:{max(pct, 1.5)}%; height:100%; background:{bar_color}; border-radius:999px;"></div>
+                </div>
+            </div>
+            """
+        )
+    st.markdown("".join(rows_html), unsafe_allow_html=True)
+
+
+def render_result_card(result: dict) -> None:
+    topic = result["topic"]
+    confidence = result["confidence"]
+    meta = TOPIC_META[topic]
+
+    if result["is_oov"]:
+        status_label = "OOV Warning · Needs TA Review"
+        status_bg = "#FEF2F2"
+        status_fg = "#B91C1C"
+        banner_note = (
+            "Zero known vocabulary terms matched this question — the model fell back to its intercept bias "
+            "instead of content words. Flagged for human review."
+        )
+    elif result.get("is_weak_match"):
+        status_label = "Single-Token Match · Needs TA Review"
+        status_bg = "#FFFBEB"
+        status_fg = "#B45309"
+        banner_note = (
+            "Only 1 vocabulary token matched this question, so that single word carries full L2-normalized "
+            "weight (a known TF-IDF limitation on unseen phrasing). Flagged for TA review."
+        )
+    elif result["needs_review"]:
+        status_label = "Low Confidence · Suggest TA Check"
+        status_bg = "#FFFBEB"
+        status_fg = "#B45309"
+        banner_note = (
+            f"Top probability is below the {int(LOW_CONFIDENCE_THRESHOLD * 100)}% auto-route threshold. "
+            "Consider double-checking or tagging as a cross-topic doubt."
+        )
+    else:
+        status_label = "High Confidence · Auto-Routed"
+        status_bg = "#ECFDF5"
+        status_fg = "#047857"
+        banner_note = ""
+
+    card_html = f"""
+    <div style="background:{meta['bg']}; border:1.5px solid {meta['border']}; border-left:6px solid {meta['color']};
+                border-radius:16px; padding:1.15rem 1.35rem; margin:0.75rem 0 1rem 0;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.4rem;">
+            <span style="font-size:0.76rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#475569;">
+                Routed Topic
+            </span>
+            <span style="background:{status_bg}; color:{status_fg}; font-size:0.76rem; font-weight:700;
+                         padding:0.22rem 0.65rem; border-radius:999px;">
+                {status_label}
+            </span>
+        </div>
+        <div style="font-size:1.6rem; font-weight:800; color:#0B1220; line-height:1.2;">
+            {meta['icon']} {html.escape(topic)}
+            <span style="font-size:1rem; font-weight:700; color:{meta['color']}; margin-left:0.4rem;">
+                {confidence:.1%}
+            </span>
+        </div>
+        <div style="font-size:0.9rem; color:#334155; margin-top:0.3rem;">
+            {html.escape(meta['note'])}
+        </div>
+    </div>
+    """
+    st.markdown(card_html, unsafe_allow_html=True)
+
+    if banner_note:
+        if result["is_oov"]:
+            st.error(banner_note)
+        else:
+            st.warning(banner_note)
+
+    left, right = st.columns([1.15, 1])
+    with left:
+        st.markdown("**Topic Probabilities**")
+        render_probability_bars(result["probabilities"], topic)
+    with right:
+        st.markdown(f"**Signal Terms ({result['matched_tokens']} matched)**")
+        if result["top_features"]:
+            chips = []
+            for item in result["top_features"]:
+                term = html.escape(item["term"])
+                val = item["contribution"]
+                if val >= 0:
+                    bg, fg = "#DBEAFE", "#1E40AF"
+                    sign = "+"
+                else:
+                    bg, fg = "#F1F5F9", "#475569"
+                    sign = ""
+                chips.append(
+                    f"<span style='display:inline-block; margin:0 0.35rem 0.4rem 0; padding:0.25rem 0.6rem; "
+                    f"border-radius:8px; background:{bg}; color:{fg}; font-size:0.82rem; font-weight:600;'>"
+                    f"{term} <span style='opacity:0.78;'>({sign}{val:.2f})</span></span>"
+                )
+            st.markdown("".join(chips), unsafe_allow_html=True)
+            st.caption("Positive terms push toward the winning topic; negative terms push away.")
+        else:
+            st.caption("No vocabulary terms matched — prediction used model intercept bias only.")
+
+
 st.set_page_config(
-    page_title="Consistency.AI Doubt Router",
+    page_title="Consistency.AI — Doubt Router",
     page_icon="🧭",
-    layout="centered",
+    layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
 st.markdown(
     """
     <style>
-    .hero-card {
-        background: linear-gradient(135deg, #2563EB 0%, #4FB3F0 100%);
-        color: #FFFFFF;
-        padding: 1.4rem 1.6rem;
-        border-radius: 16px;
-        margin-bottom: 1.25rem;
+    .block-container {
+        max-width: 1080px;
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
     }
-    .hero-card h1 { margin: 0 0 0.25rem 0; font-size: 1.75rem; color: #FFFFFF; }
-    .hero-card p { margin: 0; font-size: 0.98rem; opacity: 0.95; }
-    .result-badge {
-        padding: 1rem 1.2rem;
+    .hero-shell {
+        background: linear-gradient(128deg, #0B1220 0%, #173B85 55%, #2563EB 100%);
+        color: #FFFFFF;
+        padding: 1.6rem 1.85rem;
+        border-radius: 20px;
+        margin-bottom: 1.25rem;
+        box-shadow: 0 14px 30px rgba(11, 18, 32, 0.14);
+    }
+    .hero-kicker {
+        display: inline-block;
+        background: rgba(79, 179, 240, 0.22);
+        border: 1px solid rgba(79, 179, 240, 0.45);
+        color: #BAE6FD;
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        margin-bottom: 0.65rem;
+    }
+    .hero-shell h1 {
+        margin: 0 0 0.35rem 0;
+        font-size: 2rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #FFFFFF;
+    }
+    .hero-shell p {
+        margin: 0;
+        font-size: 1rem;
+        color: rgba(255, 255, 255, 0.88);
+        max-width: 72ch;
+    }
+    .kpi-card {
+        background: #FFFFFF;
+        border: 1px solid #D9E2F2;
+        border-radius: 14px;
+        padding: 0.9rem 1.1rem;
+    }
+    .kpi-label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #475569;
+    }
+    .kpi-val {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #0B1220;
+        margin-top: 0.15rem;
+    }
+    .kpi-sub {
+        font-size: 0.78rem;
+        color: #64748B;
+    }
+    .err-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-left: 4px solid #DC2626;
         border-radius: 12px;
-        margin-top: 0.5rem;
-        margin-bottom: 0.75rem;
+        padding: 0.9rem 1.1rem;
+        margin-bottom: 0.7rem;
+    }
+    .footer-note {
+        text-align: center;
+        color: #64748B;
+        font-size: 0.82rem;
+        margin-top: 1.75rem;
+        padding-top: 1rem;
+        border-top: 1px solid #D9E2F2;
+    }
+    div[data-testid="stTabs"] button[role="tab"] {
+        font-weight: 600;
+        font-size: 0.95rem;
+    }
+    @media (max-width: 640px) {
+        .hero-shell { padding: 1.2rem 1.25rem; }
+        .hero-shell h1 { font-size: 1.5rem; }
     }
     </style>
-    <div class="hero-card">
-        <h1>Consistency.AI Doubt Router</h1>
-        <p>Automatically sort student doubts into <strong>Python basics</strong>, <strong>DSA</strong>, or <strong>Aptitude</strong> using TF-IDF + Logistic Regression.</p>
+    <div class="hero-shell">
+        <span class="hero-kicker">Consistency.AI &middot; Assignment A4</span>
+        <h1>Student Doubt Router</h1>
+        <p>Automatically classify doubts into <strong>Python basics</strong>, <strong>DSA</strong>, or <strong>Aptitude</strong> with calibrated probabilities, signal-word explanations, OOV detection, and honest model evaluation.</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
+metrics = load_metrics()
+dataset_df = load_dataset()
+
+if metrics:
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(
+        f"<div class='kpi-card'><div class='kpi-label'>Dataset</div>"
+        f"<div class='kpi-val'>{metrics['dataset_size']} doubts</div>"
+        f"<div class='kpi-sub'>40 per topic (balanced)</div></div>",
+        unsafe_allow_html=True,
+    )
+    k2.markdown(
+        f"<div class='kpi-card'><div class='kpi-label'>Held-Out Test Acc.</div>"
+        f"<div class='kpi-val'>{metrics['test_accuracy']:.1%}</div>"
+        f"<div class='kpi-sub'>{round(metrics['test_accuracy']*metrics['test_size'])}/{metrics['test_size']} correct (25% split)</div></div>",
+        unsafe_allow_html=True,
+    )
+    k3.markdown(
+        f"<div class='kpi-card'><div class='kpi-label'>5-Fold CV (LogReg)</div>"
+        f"<div class='kpi-val'>{metrics['cv_5fold_logreg_mean']:.1%}</div>"
+        f"<div class='kpi-sub'>± {metrics['cv_5fold_logreg_std']:.1%} across folds</div></div>",
+        unsafe_allow_html=True,
+    )
+    k4.markdown(
+        f"<div class='kpi-card'><div class='kpi-label'>Test Errors Analyzed</div>"
+        f"<div class='kpi-val'>{len(metrics['test_errors'])}</div>"
+        f"<div class='kpi-sub'>OOV &amp; overlap cases</div></div>",
+        unsafe_allow_html=True,
+    )
+    st.write("")
+
 if "doubt_input" not in st.session_state:
-    st.session_state["doubt_input"] = SAMPLE_DOUBTS[0]
+    st.session_state["doubt_input"] = STANDARD_SAMPLES[0][1]
+if "last_result" not in st.session_state:
+    st.session_state["last_result"] = explain_prediction(STANDARD_SAMPLES[0][1])
+if "history" not in st.session_state:
+    st.session_state["history"] = []
 
-st.caption("Try a sample doubt (including tricky cross-topic ones):")
-cols = st.columns(2)
-for idx, sample in enumerate(SAMPLE_DOUBTS):
-    if cols[idx % 2].button(sample, key=f"sample_{idx}", use_container_width=True):
-        st.session_state["doubt_input"] = sample
-
-question = st.text_area(
-    "Enter a student's question:",
-    key="doubt_input",
-    height=95,
-    placeholder="e.g. When should I use a hash map instead of nested loops?",
+tab_router, tab_batch, tab_eval, tab_data = st.tabs(
+    ["🧭 Live Router", "📦 Batch Router", "📊 Model Evaluation", "🗂️ Dataset Explorer"]
 )
 
-if st.button("Route Question", type="primary", use_container_width=True):
-    cleaned = question.strip()
-    if not cleaned:
-        st.warning("Please enter a student question first.")
-    else:
-        topic, scores = route_with_confidence(cleaned)
-        confidence = scores[topic]
-        meta = TOPIC_META[topic]
+# ---------------- TAB 1: LIVE ROUTER ----------------
+with tab_router:
+    with st.container(border=True):
+        st.markdown("##### Quick-pick sample doubts")
+        c1, c2 = st.columns(2)
+        with c1:
+            st.caption("Standard questions")
+            for tag, sample in STANDARD_SAMPLES:
+                if st.button(f"[{tag}] {sample}", key=f"std_{tag}", width="stretch"):
+                    st.session_state["doubt_input"] = sample
+                    res = explain_prediction(sample)
+                    st.session_state["last_result"] = res
+                    st.session_state["history"].insert(
+                        0,
+                        {
+                            "time": datetime.now().strftime("%H:%M:%S"),
+                            "question": sample,
+                            "topic": res["topic"],
+                            "confidence": f"{res['confidence']:.1%}",
+                            "flag": "OOV" if res["is_oov"] else ("1-Tok" if res.get("is_weak_match") else ("Review" if res["needs_review"] else "Auto")),
+                        },
+                    )
+        with c2:
+            st.caption("Tricky / failure-mode tests")
+            for tag, sample in TRICKY_SAMPLES:
+                if st.button(f"[{tag}] {sample}", key=f"trk_{tag}", width="stretch"):
+                    st.session_state["doubt_input"] = sample
+                    res = explain_prediction(sample)
+                    st.session_state["last_result"] = res
+                    st.session_state["history"].insert(
+                        0,
+                        {
+                            "time": datetime.now().strftime("%H:%M:%S"),
+                            "question": sample,
+                            "topic": res["topic"],
+                            "confidence": f"{res['confidence']:.1%}",
+                            "flag": "OOV" if res["is_oov"] else ("1-Tok" if res.get("is_weak_match") else ("Review" if res["needs_review"] else "Auto")),
+                        },
+                    )
 
-        st.markdown(
-            f"""
-            <div class="result-badge" style="background:{meta['bg']}; border-left:5px solid {meta['color']};">
-                <div style="font-size:0.82rem; font-weight:600; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">
-                    Routed Topic
-                </div>
-                <div style="font-size:1.5rem; font-weight:700; color:#0B1220; margin:0.15rem 0;">
-                    {topic} &nbsp;<span style="font-size:1rem; font-weight:600; color:{meta['color']};">({confidence:.1%} confidence)</span>
-                </div>
-                <div style="font-size:0.9rem; color:#334155;">{meta['note']}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        with st.form("route_form", clear_on_submit=False):
+            question = st.text_area(
+                "Type any student question",
+                key="doubt_input",
+                height=96,
+                placeholder="e.g. When should I use a hash map instead of nested loops?",
+            )
+            btn_col, clear_col = st.columns([3, 1])
+            submitted = btn_col.form_submit_button("Route Question", type="primary", width="stretch")
+            cleared = clear_col.form_submit_button("Clear History", width="stretch")
+
+        if cleared:
+            st.session_state["history"] = []
+            st.toast("Session routing history cleared.")
+
+        if submitted:
+            cleaned = question.strip()
+            if not cleaned:
+                st.warning("Please enter a non-empty student question.")
+            else:
+                res = explain_prediction(cleaned)
+                st.session_state["last_result"] = res
+                st.session_state["history"].insert(
+                    0,
+                    {
+                        "time": datetime.now().strftime("%H:%M:%S"),
+                        "question": cleaned,
+                        "topic": res["topic"],
+                        "confidence": f"{res['confidence']:.1%}",
+                        "flag": "OOV" if res["is_oov"] else ("1-Tok" if res.get("is_weak_match") else ("Review" if res["needs_review"] else "Auto")),
+                    },
+                )
+
+    if st.session_state.get("last_result"):
+        render_result_card(st.session_state["last_result"])
+
+    if st.session_state["history"]:
+        with st.expander(f"Recent session history ({len(st.session_state['history'])} routed)", expanded=False):
+            hist_df = pd.DataFrame(st.session_state["history"][:15])
+            st.dataframe(hist_df, width="stretch", hide_index=True)
+
+# ---------------- TAB 2: BATCH ROUTER ----------------
+with tab_batch:
+    with st.container(border=True):
+        st.markdown("##### Route multiple doubts at once")
+        st.caption("Paste one question per line or upload a CSV file with a `question` column.")
+
+        default_batch = "\n".join(
+            [
+                "What is the difference between a list and a tuple?",
+                "Explain Kadane's algorithm for maximum subarray sum.",
+                "What is the probability of rolling two sixes on two dice?",
+                "How many diagonals does a regular octagon have?",
+            ]
         )
+        uploaded_csv = st.file_uploader("Upload CSV (optional)", type=["csv"])
+        batch_text = st.text_area("Or paste student questions (one per line)", value=default_batch, height=140)
 
-        if confidence < 0.55:
-            st.info(
-                "Low confidence prediction — in production, this doubt should be flagged for human TA review "
-                "or multi-topic tagging."
+        if st.button("Run Batch Router", type="primary"):
+            questions_list: list[str] = []
+            if uploaded_csv is not None:
+                try:
+                    up_df = pd.read_csv(uploaded_csv)
+                    if "question" not in up_df.columns:
+                        st.error("Uploaded CSV must contain a `question` column.")
+                    else:
+                        questions_list = up_df["question"].dropna().astype(str).tolist()
+                except Exception as exc:
+                    st.error(f"Could not read CSV: {exc}")
+            else:
+                questions_list = [line.strip() for line in batch_text.splitlines() if line.strip()]
+
+            if questions_list:
+                batch_results = route_batch(questions_list)
+                res_df = pd.DataFrame(batch_results)
+
+                b1, b2, b3, b4 = st.columns(4)
+                counts = res_df["topic"].value_counts().to_dict()
+                flagged = int((res_df["status"] != "Auto-Routed").sum())
+                b1.metric("Total Routed", len(res_df))
+                b2.metric("Python basics", counts.get("Python basics", 0))
+                b3.metric("DSA / Aptitude", f"{counts.get('DSA', 0)} / {counts.get('Aptitude', 0)}")
+                b4.metric("Flagged for TA", flagged)
+
+                st.dataframe(
+                    res_df.assign(confidence=res_df["confidence"].map(lambda v: f"{v:.1%}")),
+                    width="stretch",
+                    hide_index=True,
+                )
+                st.download_button(
+                    "Download routed_doubts.csv",
+                    data=res_df.to_csv(index=False).encode("utf-8"),
+                    file_name="routed_doubts.csv",
+                    mime="text/csv",
+                )
+
+# ---------------- TAB 3: MODEL EVALUATION ----------------
+with tab_eval:
+    if not metrics:
+        st.warning("Run `python train.py` to generate evaluation metrics and confusion matrix.")
+    else:
+        ev_left, ev_right = st.columns([1, 1.1])
+        with ev_left:
+            st.markdown("##### Confusion Matrix (Held-Out Test Split)")
+            if CM_PATH.exists():
+                st.image(
+                    str(CM_PATH),
+                    caption="30 stratified held-out doubts (10 per topic). Rows = Actual, Cols = Predicted.",
+                    width="stretch",
+                )
+        with ev_right:
+            st.markdown("##### Per-Class Metrics (Held-Out Split)")
+            cr = metrics["classification_report"]
+            rows = []
+            for label in metrics["confusion_matrix_labels"] + ["macro avg"]:
+                entry = cr[label]
+                rows.append(
+                    {
+                        "Topic": label,
+                        "Precision": f"{entry['precision']:.2%}",
+                        "Recall": f"{entry['recall']:.2%}",
+                        "F1-Score": f"{entry['f1-score']:.2%}",
+                        "Support": int(entry["support"]),
+                    }
+                )
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+
+            st.markdown("##### 5-Fold Stratified Cross-Validation")
+            fold_df = pd.DataFrame(
+                {
+                    "Fold": [f"Fold {i+1}" for i in range(len(metrics["cv_5fold_logreg_scores"]))],
+                    "Accuracy": metrics["cv_5fold_logreg_scores"],
+                }
+            ).set_index("Fold")
+            st.bar_chart(fold_df, color="#2563EB", height=180)
+            st.caption(
+                f"Baseline comparison — LogReg: **{metrics['cv_5fold_logreg_mean']:.2%} ± {metrics['cv_5fold_logreg_std']:.2%}** | "
+                f"MultinomialNB: **{metrics['cv_5fold_mnb_mean']:.2%} ± {metrics['cv_5fold_mnb_std']:.2%}**"
             )
 
-        prob_df = pd.DataFrame(
-            [{"Topic": k, "Probability": v} for k, v in scores.items()]
-        ).sort_values("Probability", ascending=False)
-        st.bar_chart(prob_df.set_index("Topic"), color="#2563EB", height=220)
+        st.markdown("---")
+        st.markdown(f"##### Honest Error Analysis ({len(metrics['test_errors'])} Held-Out Mistakes)")
+        st.caption(
+            "Every error below comes directly from the untouched 25% held-out test set — no cherry-picking."
+        )
+        for err in metrics["test_errors"]:
+            title, reason = ERROR_REASONS.get(
+                err["question"],
+                ("Lexical overlap / small-corpus ambiguity", "Limited training vocabulary caused misrouting."),
+            )
+            probs = err["probabilities"]
+            prob_str = " · ".join(f"{k}: {v:.1%}" for k, v in probs.items())
+            st.markdown(
+                f"""
+                <div class="err-card">
+                    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.4rem; margin-bottom:0.3rem;">
+                        <strong style="color:#0B1220; font-size:0.95rem;">{html.escape(title)}</strong>
+                        <span style="font-size:0.8rem; font-weight:700; color:#B91C1C;">
+                            Actual: {html.escape(err['actual'])} &rarr; Predicted: {html.escape(err['predicted'])}
+                        </span>
+                    </div>
+                    <div style="font-size:0.92rem; color:#1E293B; margin-bottom:0.28rem;">
+                        &ldquo;{html.escape(err['question'])}&rdquo;
+                    </div>
+                    <div style="font-size:0.84rem; color:#475569; margin-bottom:0.2rem;">{html.escape(reason)}</div>
+                    <div style="font-size:0.78rem; color:#64748B;">Probabilities: {html.escape(prob_str)}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-st.divider()
-st.subheader("Model Evaluation Snapshot")
-if METRICS_PATH.exists():
-    metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Dataset Size", f"{metrics['dataset_size']} doubts")
-    m2.metric("Held-Out Test Acc.", f"{metrics['test_accuracy']:.1%}")
-    m3.metric(
-        "5-Fold CV Acc.",
-        f"{metrics['cv_5fold_logreg_mean']:.1%}",
-        f"± {metrics['cv_5fold_logreg_std']:.1%}",
+# ---------------- TAB 4: DATASET EXPLORER ----------------
+with tab_data:
+    f1, f2, f3 = st.columns([1.2, 2, 1])
+    selected_topic = f1.selectbox("Filter by topic", ["All topics", "Python basics", "DSA", "Aptitude"])
+    search_query = f2.text_input("Search questions", placeholder="e.g. palindrome, BFS, probability")
+    f3.download_button(
+        "Download CSV",
+        data=dataset_df.to_csv(index=False).encode("utf-8"),
+        file_name="student_doubts.csv",
+        mime="text/csv",
+        width="stretch",
     )
-    if CM_PATH.exists():
-        st.image(str(CM_PATH), caption="Confusion matrix on the 25% stratified held-out test split.", use_container_width=True)
-else:
-    st.warning("Run `python train.py` to generate model artifacts and evaluation metrics.")
+
+    filtered = dataset_df.copy()
+    if selected_topic != "All topics":
+        filtered = filtered[filtered["topic"] == selected_topic]
+    if search_query.strip():
+        filtered = filtered[filtered["question"].str.contains(search_query.strip(), case=False, na=False)]
+
+    st.caption(f"Showing **{len(filtered)}** of **{len(dataset_df)}** questions.")
+    st.dataframe(filtered, width="stretch", hide_index=True, height=340)
+
+    with st.expander("Use `route(question)` directly in Python"):
+        st.code(
+            'from router import route, explain_prediction\n\n'
+            'topic = route("How do I reverse a linked list iteratively?")\n'
+            'print(topic)  # -> "DSA"\n\n'
+            'details = explain_prediction("How many diagonals does a regular octagon have?")\n'
+            'print(details["is_weak_match"], details["needs_review"])  # -> True True',
+            language="python",
+        )
+
+st.markdown(
+    """
+    <div class="footer-note">
+        Model: TF-IDF (1–2 n-grams, sublinear TF) + Logistic Regression &middot;
+        Low-confidence &amp; OOV doubts are flagged for TA review &middot;
+        Built with assistance from Antigravity for UI styling and scaffolding.
+    </div>
+    """,
+    unsafe_allow_html=True,
+)

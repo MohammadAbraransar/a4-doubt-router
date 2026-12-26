@@ -224,11 +224,11 @@ def main() -> None:
             ),
             md_cell(
                 "### Why did the model get these wrong?\n\n"
-                "1. **Out-of-vocabulary (OOV) zero-vector fallback (two Aptitude errors):** Both\n"
+                "1. **Single filler-word match `\"does\"` (two Aptitude errors):** Both\n"
                 "   *\"Statements: All pens are books...\"* (syllogism) and *\"How many diagonals does a regular octagon have?\"*\n"
-                "   (geometry) share **zero non-stopword tokens** with the 90-question training set. When TF-IDF produces an\n"
-                "   all-zero vector, `LogisticRegression` outputs the **exact same intercept prior** (`Aptitude: 0.144`,\n"
-                "   `DSA: 0.226`, `Python basics: 0.630`) — confidently misrouting both to `Python basics`.\n"
+                "   (geometry) share **zero domain words** with the 90-question training set — only the verb `\"does\"` (which\n"
+                "   scikit-learn's `ENGLISH_STOP_WORDS` keeps). After L2 normalization, `\"does\"` gets weight `1.0` and pushes\n"
+                "   both identically to `Python basics` (`0.630`), because *\"Why does...\"* / *\"What does...\"* dominate Python doubts.\n"
                 "2. **Polysemous word `\"code\"`:** *\"In a certain code, CAT is written as DBU. How is DOG written in that code?\"*\n"
                 "   (Actual: `Aptitude`, Predicted: `Python basics`, `0.389` vs `0.319`). In our training set `\"code\"` appears\n"
                 "   in Python questions, so TF-IDF confuses a coding-decoding reasoning puzzle with programming.\n"

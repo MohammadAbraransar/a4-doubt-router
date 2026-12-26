@@ -47,10 +47,10 @@ Rows = Actual topic, Columns = Predicted topic (`['Python basics', 'DSA', 'Aptit
 
 ## Honest Error Analysis (Held-Out Test Set)
 
-1. **Out-of-vocabulary zero-vector fallback (2 errors — both Aptitude → Python basics):**
+1. **Single filler-word match `"does"` (2 errors — both Aptitude → Python basics):**
    - *"Statements: All pens are books. Some books are bags. Does it follow that some pens are bags?"*
    - *"How many diagonals does a regular octagon have?"*
-   - **Why:** Neither question shares any non-stopword tokens with the 90-question training set. When TF-IDF returns an all-zero vector, `LogisticRegression` falls back to its **exact intercept bias** (`Aptitude: 0.144`, `DSA: 0.226`, `Python basics: 0.630`). That explains why both unrelated questions got identical probability scores.
+   - **Why:** Scikit-learn's `ENGLISH_STOP_WORDS` keeps `"does"`. Because no syllogism or geometry terms appeared in the 90-question training set, `"does"` becomes the **only matched token** (L2-normalized weight `1.0`), pushing both questions strongly toward `Python basics` (`63.0%`) where *"Why does..."* and *"What does..."* are common. Our live router now flags any `0`- or `1`-token match for TA review.
 2. **Polysemous word `"code"` (Aptitude → Python basics, `0.389` vs `0.319`):**
    - *"In a certain code, CAT is written as DBU. How is DOG written in that code?"*
    - **Why:** In our small corpus, `"code"` appears in Python contexts (`minimal code`), confusing a coding-decoding reasoning puzzle with Python syntax.
@@ -99,6 +99,12 @@ print(topic, scores)
 ```bash
 streamlit run app.py
 ```
+
+The interactive workspace includes:
+- **Live Router:** Single-question routing, calibrated probability bars, **top signal terms** explanation, **OOV / low-confidence TA review warnings**, sample doubts (normal + tricky), and session history.
+- **Batch Router:** Paste multiple doubts or upload a CSV to route in bulk and download `routed_doubts.csv`.
+- **Model Evaluation:** Confusion matrix, per-class Precision/Recall/F1, 5-fold CV chart vs `MultinomialNB`, and all 5 real held-out test errors explained.
+- **Dataset Explorer:** Search, filter, and download all 120 questions in `student_doubts.csv`.
 
 To deploy live for free, push this repository to GitHub and connect it on [Streamlit Community Cloud](https://share.streamlit.io/) with main file path `app.py`.
 
