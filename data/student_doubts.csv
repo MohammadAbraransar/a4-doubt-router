@@ -1,0 +1,121 @@
+question,topic
+"Why do I get an IndentationError when writing an if-else block inside a function?",Python basics
+"What is the difference between a list and a tuple in Python?",Python basics
+"How do I read a CSV file and print each row without the newline gap?",Python basics
+"Why does my variable change outside the function when I pass a list but not an integer?",Python basics
+"What does the self keyword mean inside a Python class?",Python basics
+"How do I handle ZeroDivisionError and ValueError using try and except?",Python basics
+"What is the difference between == and is when comparing two strings in Python?",Python basics
+"How can I convert a dictionary's keys and values into two separate lists?",Python basics
+"Why does list.append() return None when I assign it back to my variable?",Python basics
+"What is the difference between local scope and global scope in Python?",Python basics
+"How do I use list comprehension to filter even numbers from a list?",Python basics
+"What is *args and **kwargs used for in a Python function definition?",Python basics
+"Why does modifying a copied nested list also change the original list?",Python basics
+"How do I format floating point numbers to two decimal places using an f-string?",Python basics
+"What is the difference between a for loop and a while loop in Python?",Python basics
+"How do I remove duplicate elements from a list while preserving the original order?",Python basics
+"What does the pass statement do inside an empty class or loop?",Python basics
+"How do I safely access a dictionary key without getting a KeyError?",Python basics
+"What is the difference between break, continue, and return in Python?",Python basics
+"How do I create and activate a virtual environment before running pip install?",Python basics
+"Why does my while loop never stop even though I wrote i + 1 instead of i += 1?",Python basics
+"How do I sort a list of dictionaries by the age key in Python?",Python basics
+"What is a lambda function and when should I prefer it over def?",Python basics
+"How do I join a list of words into one string separated by commas?",Python basics
+"Why does range(1, 5) stop at 4 instead of including 5?",Python basics
+"How do I write a simple recursive function in Python to calculate factorial?",Python basics
+"What is the difference between shallow copy and deep copy in Python?",Python basics
+"How do I use enumerate() to get both the index and value in a for loop?",Python basics
+"Why do I get a TypeError saying 'str' object does not support item assignment?",Python basics
+"How do I check whether a string is a palindrome using slicing in Python?",Python basics
+"What is __init__ and why does it run automatically when I create an object?",Python basics
+"How do I count how many times each word appears in a sentence using a dictionary?",Python basics
+"What is the difference between extend() and append() on a Python list?",Python basics
+"How does the with open() statement automatically close a file?",Python basics
+"How can I swap two variables in Python without using a temporary variable?",Python basics
+"Why does 0.1 + 0.2 give 0.30000000000000004 in Python?",Python basics
+"How do I import just one function from another .py file in the same folder?",Python basics
+"What is the difference between a set and a dictionary in Python syntax?",Python basics
+"How do I find the frequency of elements in a list with minimal code?",Python basics
+"Why is my recursive function hitting RecursionError: maximum recursion depth exceeded?",Python basics
+"How do I reverse a singly linked list iteratively using three pointers?",DSA
+"What is the time complexity of binary search on a sorted array?",DSA
+"When should I use a hash map instead of nested loops to solve Two Sum?",DSA
+"How does Breadth-First Search differ from Depth-First Search on a graph?",DSA
+"How do I detect a cycle in a linked list using Floyd's slow and fast pointers?",DSA
+"Why is merge sort O(n log n) in the worst case while quick sort can hit O(n^2)?",DSA
+"How do I implement a queue using two stacks?",DSA
+"What is the difference between a min heap and a binary search tree?",DSA
+"How do I check if a string of brackets is balanced using a stack?",DSA
+"How does the sliding window technique reduce longest substring problems to O(n)?",DSA
+"What is the difference between memoization and tabulation in dynamic programming?",DSA
+"How do I find the lowest common ancestor of two nodes in a binary tree?",DSA
+"How does Dijkstra's algorithm fail when a graph has negative edge weights?",DSA
+"When should I apply the two-pointer approach on a sorted array?",DSA
+"How do I find the maximum subarray sum using Kadane's algorithm?",DSA
+"What is the difference between adjacency matrix and adjacency list for sparse graphs?",DSA
+"How do I perform topological sorting on a directed acyclic graph?",DSA
+"How does union-find with path compression detect cycles in Kruskal's algorithm?",DSA
+"What is the space complexity of recursive DFS on a skewed binary tree?",DSA
+"How do I find the kth largest element in an unsorted array without sorting it completely?",DSA
+"What is the difference between inorder, preorder, and postorder tree traversal?",DSA
+"How do I solve the 0/1 knapsack problem using a 2D DP table?",DSA
+"Why is checking if an element exists in a Python dict usually O(1)?",DSA
+"How do I reverse words in a sentence in-place with O(1) extra space?",DSA
+"What is the difference between stable and unstable sorting algorithms?",DSA
+"How does counting sort beat O(n log n) comparison sorting when the range is small?",DSA
+"How do I find the middle node of a linked list in a single pass?",DSA
+"How do I build a trie for fast prefix autocomplete queries?",DSA
+"What is the recurrence relation for the Tower of Hanoi problem?",DSA
+"How do I merge two sorted arrays into one sorted array in linear time?",DSA
+"How do I check whether a given string is a palindrome using two pointers?",DSA
+"What is a monotonic stack and how does it solve Next Greater Element?",DSA
+"How do I solve the coin change problem to minimize the number of coins?",DSA
+"How do I detect a bipartite graph using BFS coloring?",DSA
+"What is the difference between a greedy algorithm and dynamic programming?",DSA
+"How do I rotate an array to the right by k steps in O(n) time and O(1) space?",DSA
+"How do I find all permutations of a string using backtracking?",DSA
+"How do I find the shortest path in an unweighted grid using BFS?",DSA
+"What is amortized time complexity for dynamic array resizing?",DSA
+"How does binary search on the answer work for aggressive cows or allocation problems?",DSA
+"A train 150 m long passes a pole in 10 seconds. What is its speed in km/h?",Aptitude
+"If A can finish a job in 12 days and B in 18 days, how many days will they take together?",Aptitude
+"A shopkeeper marks up an item by 40% and gives a 25% discount. What is the net profit percentage?",Aptitude
+"What is the probability of getting at least one head when tossing three fair coins?",Aptitude
+"In how many ways can 5 students be seated around a circular table?",Aptitude
+"Find the next number in the series: 3, 9, 27, 81, ?",Aptitude
+"The average of 6 numbers is 24. If one number is removed, the average becomes 21. What was removed?",Aptitude
+"At what angle are the hour and minute hands of a clock at 3:30?",Aptitude
+"If the ratio of boys to girls is 3:5 and there are 64 students, how many boys are there?",Aptitude
+"A boat goes 18 km downstream in 2 hours and returns upstream in 3 hours. Find the speed of the stream.",Aptitude
+"In a certain code, CAT is written as DBU. How is DOG written in that code?",Aptitude
+"A sum doubles itself in 8 years at simple interest. What is the rate of interest per annum?",Aptitude
+"Find the compound interest on Rs 10000 at 10% per annum for 2 years compounded annually.",Aptitude
+"If a person walks 4 km north, then 3 km east, how far is he from the starting point?",Aptitude
+"Two pipes fill a tank in 15 and 20 minutes while a drain empties it in 30 minutes. How long to fill?",Aptitude
+"What is the unit digit of 7 raised to the power 45?",Aptitude
+"If today is Wednesday, what day of the week will it be after 100 days?",Aptitude
+"In a class of 50 students, 30 play cricket, 25 play football, and 10 play both. How many play neither?",Aptitude
+"A bag has 4 red, 3 blue, and 5 green balls. What is the probability of drawing two red balls?",Aptitude
+"Pointing to a man, Meera said he is the only son of my grandfather's only daughter. How is he related?",Aptitude
+"The LCM of two numbers is 120 and their HCF is 6. If one number is 24, what is the other number?",Aptitude
+"A salary increases by 20% in year one and drops by 20% in year two. What is the overall percentage change?",Aptitude
+"How many diagonals does a regular octagon have?",Aptitude
+"Two trains start from stations 300 km apart moving toward each other at 50 and 70 km/h. When do they meet?",Aptitude
+"In what ratio must milk costing Rs 40/L and water be mixed to sell the mixture at Rs 32/L with no profit?",Aptitude
+"If 6 workers can paint a wall in 10 days, how many days will 15 workers take at the same pace?",Aptitude
+"Find the missing term in the analogy: Book : Reading :: Fork : ?",Aptitude
+"How many distinct arrangements can be made from the letters of the word LEVEL?",Aptitude
+"Statements: All pens are books. Some books are bags. Does it follow that some pens are bags?",Aptitude
+"A car travels the first half of a distance at 40 km/h and the second half at 60 km/h. What is the average speed?",Aptitude
+"What is 15% of 240 plus 25% of 160?",Aptitude
+"If selling an article for Rs 540 gives a 20% profit, what was the cost price?",Aptitude
+"A father is three times as old as his son. In 12 years he will be twice as old. Find their current ages.",Aptitude
+"How many prime numbers are there between 1 and 50?",Aptitude
+"A mixture contains alcohol and water in ratio 4:3. Adding 5 L of water makes it 4:5. Find the alcohol quantity.",Aptitude
+"What is the total number of handshakes if 10 people shake hands once with each other?",Aptitude
+"How many permutations of a 4-letter word can be formed without repeating letters?",Aptitude
+"Find the remainder when 2^31 is divided by 5.",Aptitude
+"A cube is painted red on all faces and cut into 27 smaller cubes. How many cubes have exactly two red faces?",Aptitude
+"What is the average of the first 20 natural numbers?",Aptitude

@@ -1,0 +1,282 @@
+{
+  "dataset_size": 120,
+  "class_distribution": {
+    "Python basics": 40,
+    "DSA": 40,
+    "Aptitude": 40
+  },
+  "train_size": 90,
+  "test_size": 30,
+  "test_accuracy": 0.8333,
+  "cv_5fold_logreg_mean": 0.875,
+  "cv_5fold_logreg_std": 0.0791,
+  "cv_5fold_logreg_scores": [
+    0.7917,
+    0.9167,
+    1.0,
+    0.7917,
+    0.875
+  ],
+  "cv_5fold_mnb_mean": 0.8667,
+  "cv_5fold_mnb_std": 0.1,
+  "confusion_matrix_labels": [
+    "Python basics",
+    "DSA",
+    "Aptitude"
+  ],
+  "confusion_matrix": [
+    [
+      8,
+      2,
+      0
+    ],
+    [
+      0,
+      10,
+      0
+    ],
+    [
+      3,
+      0,
+      7
+    ]
+  ],
+  "classification_report": {
+    "Python basics": {
+      "precision": 0.7272727272727273,
+      "recall": 0.8,
+      "f1-score": 0.7619047619047619,
+      "support": 10.0
+    },
+    "DSA": {
+      "precision": 0.8333333333333334,
+      "recall": 1.0,
+      "f1-score": 0.9090909090909091,
+      "support": 10.0
+    },
+    "Aptitude": {
+      "precision": 1.0,
+      "recall": 0.7,
+      "f1-score": 0.8235294117647058,
+      "support": 10.0
+    },
+    "accuracy": 0.8333333333333334,
+    "macro avg": {
+      "precision": 0.8535353535353535,
+      "recall": 0.8333333333333334,
+      "f1-score": 0.8315083609201256,
+      "support": 30.0
+    },
+    "weighted avg": {
+      "precision": 0.8535353535353536,
+      "recall": 0.8333333333333334,
+      "f1-score": 0.8315083609201255,
+      "support": 30.0
+    }
+  },
+  "test_errors": [
+    {
+      "question": "In a certain code, CAT is written as DBU. How is DOG written in that code?",
+      "actual": "Aptitude",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.319,
+        "DSA": 0.292,
+        "Python basics": 0.389
+      }
+    },
+    {
+      "question": "Statements: All pens are books. Some books are bags. Does it follow that some pens are bags?",
+      "actual": "Aptitude",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.144,
+        "DSA": 0.226,
+        "Python basics": 0.63
+      }
+    },
+    {
+      "question": "How do I format floating point numbers to two decimal places using an f-string?",
+      "actual": "Python basics",
+      "predicted": "DSA",
+      "probabilities": {
+        "Aptitude": 0.321,
+        "DSA": 0.409,
+        "Python basics": 0.27
+      }
+    },
+    {
+      "question": "How many diagonals does a regular octagon have?",
+      "actual": "Aptitude",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.144,
+        "DSA": 0.226,
+        "Python basics": 0.63
+      }
+    },
+    {
+      "question": "How do I join a list of words into one string separated by commas?",
+      "actual": "Python basics",
+      "predicted": "DSA",
+      "probabilities": {
+        "Aptitude": 0.192,
+        "DSA": 0.416,
+        "Python basics": 0.393
+      }
+    }
+  ],
+  "cv_error_count": 15,
+  "cv_errors": [
+    {
+      "question": "Why is checking if an element exists in a Python dict usually O(1)?",
+      "actual": "DSA",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.183,
+        "DSA": 0.252,
+        "Python basics": 0.565
+      }
+    },
+    {
+      "question": "How do I find the middle node of a linked list in a single pass?",
+      "actual": "DSA",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.199,
+        "DSA": 0.368,
+        "Python basics": 0.434
+      }
+    },
+    {
+      "question": "How do I check whether a given string is a palindrome using two pointers?",
+      "actual": "DSA",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.196,
+        "DSA": 0.39,
+        "Python basics": 0.414
+      }
+    },
+    {
+      "question": "How do I find all permutations of a string using backtracking?",
+      "actual": "DSA",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.239,
+        "DSA": 0.38,
+        "Python basics": 0.381
+      }
+    },
+    {
+      "question": "How many diagonals does a regular octagon have?",
+      "actual": "Aptitude",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.161,
+        "DSA": 0.32,
+        "Python basics": 0.519
+      }
+    },
+    {
+      "question": "How do I handle ZeroDivisionError and ValueError using try and except?",
+      "actual": "Python basics",
+      "predicted": "DSA",
+      "probabilities": {
+        "Aptitude": 0.145,
+        "DSA": 0.586,
+        "Python basics": 0.269
+      }
+    },
+    {
+      "question": "How does the sliding window technique reduce longest substring problems to O(n)?",
+      "actual": "DSA",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.181,
+        "DSA": 0.213,
+        "Python basics": 0.606
+      }
+    },
+    {
+      "question": "How do I format floating point numbers to two decimal places using an f-string?",
+      "actual": "Python basics",
+      "predicted": "DSA",
+      "probabilities": {
+        "Aptitude": 0.333,
+        "DSA": 0.438,
+        "Python basics": 0.228
+      }
+    },
+    {
+      "question": "When should I use a hash map instead of nested loops to solve Two Sum?",
+      "actual": "DSA",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.293,
+        "DSA": 0.325,
+        "Python basics": 0.382
+      }
+    },
+    {
+      "question": "What is the difference between adjacency matrix and adjacency list for sparse graphs?",
+      "actual": "DSA",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.112,
+        "DSA": 0.253,
+        "Python basics": 0.635
+      }
+    },
+    {
+      "question": "How do I solve the coin change problem to minimize the number of coins?",
+      "actual": "DSA",
+      "predicted": "Aptitude",
+      "probabilities": {
+        "Aptitude": 0.442,
+        "DSA": 0.325,
+        "Python basics": 0.233
+      }
+    },
+    {
+      "question": "Statements: All pens are books. Some books are bags. Does it follow that some pens are bags?",
+      "actual": "Aptitude",
+      "predicted": "Python basics",
+      "probabilities": {
+        "Aptitude": 0.151,
+        "DSA": 0.297,
+        "Python basics": 0.552
+      }
+    },
+    {
+      "question": "How do I check whether a string is a palindrome using slicing in Python?",
+      "actual": "Python basics",
+      "predicted": "DSA",
+      "probabilities": {
+        "Aptitude": 0.152,
+        "DSA": 0.543,
+        "Python basics": 0.305
+      }
+    },
+    {
+      "question": "How do I count how many times each word appears in a sentence using a dictionary?",
+      "actual": "Python basics",
+      "predicted": "DSA",
+      "probabilities": {
+        "Aptitude": 0.311,
+        "DSA": 0.369,
+        "Python basics": 0.32
+      }
+    },
+    {
+      "question": "A sum doubles itself in 8 years at simple interest. What is the rate of interest per annum?",
+      "actual": "Aptitude",
+      "predicted": "DSA",
+      "probabilities": {
+        "Aptitude": 0.342,
+        "DSA": 0.368,
+        "Python basics": 0.291
+      }
+    }
+  ]
+}
