@@ -356,8 +356,12 @@ st.markdown(
         font-weight: 800;
         color: #0B1220;
         margin-top: 0.12rem;
+        font-variant-numeric: tabular-nums;
     }
     .kpi-sub { font-size: 0.78rem; color: #64748B; }
+    div[data-testid="stHorizontalBlock"] {
+        align-items: stretch;
+    }
     .err-card {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
@@ -395,9 +399,17 @@ st.markdown(
     div.stButton > button {
         white-space: normal;
         overflow-wrap: anywhere;
-        min-height: 44px;
+        min-height: 52px;
         border-radius: 10px;
         font-weight: 500;
+        text-align: left;
+        justify-content: flex-start;
+        line-height: 1.32;
+    }
+    div.stFormSubmitButton > button {
+        min-height: 44px;
+        border-radius: 10px;
+        font-weight: 600;
     }
     @media (max-width: 720px) {
         .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -522,34 +534,39 @@ def load_batch_preset(preset_text: str) -> None:
 
 # ---------------- ACCOUNT STATUS BAR ----------------
 auth_user = st.session_state.get("auth_user")
-bar_left, bar_right = st.columns([3.4, 1])
-with bar_left:
-    if auth_user:
+if auth_user:
+    bar_left, bar_right = st.columns([3.6, 1], vertical_alignment="center")
+    with bar_left:
         st.markdown(
             f"""
             <div style="background:#FFFFFF; border:1px solid #BFDBFE; border-left:4px solid #2563EB;
-                        border-radius:12px; padding:0.65rem 1rem; font-size:0.88rem; color:#0B1220;">
-                <strong>Signed in as {html.escape(auth_user['name'])}</strong>
-                <span style="color:#64748B;">({html.escape(auth_user['email'])})</span>
-                &middot; <span style="color:#047857; font-weight:600;">SQLite Workspace Synced</span>
+                        border-radius:12px; padding:0.7rem 1.05rem; font-size:0.88rem; color:#0B1220;
+                        display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem;">
+                <span><strong>Signed in as {html.escape(auth_user['name'])}</strong>
+                <span style="color:#64748B;">({html.escape(auth_user['email'])})</span></span>
+                <span style="background:#ECFDF5; color:#047857; font-size:0.74rem; font-weight:700;
+                             padding:0.18rem 0.6rem; border-radius:999px;">SQLite Synced</span>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    else:
-        st.markdown(
-            """
-            <div style="background:#FFFFFF; border:1px solid #D8E1F2; border-radius:12px;
-                        padding:0.65rem 1rem; font-size:0.88rem; color:#475569;">
-                <strong style="color:#0B1220;">Open Workspace</strong> &middot;
-                Use the <strong>🔐 Account</strong> tab to sign in or register and persist your triage log in SQLite.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-with bar_right:
-    if auth_user:
+    with bar_right:
         st.button("Sign out", key="btn_signout", width="stretch", on_click=sign_out_user)
+else:
+    st.markdown(
+        """
+        <div style="background:#FFFFFF; border:1px solid #D8E1F2; border-radius:12px;
+                    padding:0.7rem 1.05rem; font-size:0.88rem; color:#475569; width:100%;
+                    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem;
+                    margin-bottom:0.6rem;">
+            <span><strong style="color:#0B1220;">Open Workspace</strong> &middot;
+            Try routing immediately or open the <strong>🔐 Account</strong> tab to sign in and persist your triage log.</span>
+            <span style="background:#EFF6FF; color:#2563EB; font-size:0.74rem; font-weight:700;
+                         padding:0.18rem 0.62rem; border-radius:999px;">PBKDF2-SHA256 Auth</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 tab_router, tab_batch, tab_eval, tab_data, tab_account = st.tabs(
     ["🧭 Live Router", "📦 Batch Router", "📊 Model Evaluation", "🗂️ Dataset Explorer", "🔐 Account"]
