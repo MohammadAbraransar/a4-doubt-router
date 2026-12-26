@@ -37,11 +37,15 @@ def test_route_returns_expected_topics_for_clear_questions():
     assert route("A train travels 120 km in 2 hours. What is its speed in m/s?") == "Aptitude"
 
 
-def test_route_rejects_blank_input():
+def test_route_rejects_blank_and_non_string_input():
     with pytest.raises(ValueError):
         route("")
     with pytest.raises(ValueError):
         route("   \n\t  ")
+    with pytest.raises(ValueError):
+        route(None)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        route(123)  # type: ignore[arg-type]
 
 
 def test_route_with_confidence_probabilities_sum_to_one():

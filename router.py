@@ -25,20 +25,22 @@ def load_model():
     return joblib.load(MODEL_PATH)
 
 
+def _validate_question(question: Any) -> str:
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("Please provide a non-empty question string.")
+    return question.strip()
+
+
 def route(question: str) -> str:
     """Route a student question to one of: 'Python basics', 'DSA', or 'Aptitude'."""
-    cleaned = (question or "").strip()
-    if not cleaned:
-        raise ValueError("Question must be a non-empty string.")
+    cleaned = _validate_question(question)
     model = load_model()
     return str(model.predict([cleaned])[0])
 
 
 def route_with_confidence(question: str) -> Tuple[str, Dict[str, float]]:
     """Return the predicted topic along with per-topic probability scores."""
-    cleaned = (question or "").strip()
-    if not cleaned:
-        raise ValueError("Question must be a non-empty string.")
+    cleaned = _validate_question(question)
     model = load_model()
     proba = model.predict_proba([cleaned])[0]
     classes = [str(c) for c in model.classes_]
@@ -49,9 +51,7 @@ def route_with_confidence(question: str) -> Tuple[str, Dict[str, float]]:
 
 def explain_prediction(question: str, top_k: int = 6) -> Dict[str, Any]:
     """Predict topic with probabilities, OOV detection, and top signal terms."""
-    cleaned = (question or "").strip()
-    if not cleaned:
-        raise ValueError("Question must be a non-empty string.")
+    cleaned = _validate_question(question)
 
     model = load_model()
     tfidf = model.named_steps["tfidf"]

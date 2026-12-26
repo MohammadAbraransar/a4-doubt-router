@@ -629,6 +629,27 @@ with tab_router:
             if st.session_state.get("last_result"):
                 render_verdict_panel(st.session_state["last_result"], threshold)
 
+    # Three Course Category Reference Cards (Blueprint Page 4)
+    st.markdown(
+        """
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin:0.65rem 0 0.85rem;">
+            <div style="background:#FFFFFF; border:1px solid #BFDBFE; border-top:3px solid #2563EB; border-radius:12px; padding:0.85rem 1rem;">
+                <div style="font-weight:700; color:#0B1220; font-size:0.94rem;">🐍 Python basics</div>
+                <div style="font-size:0.82rem; color:#475569; margin-top:0.2rem;">Syntax, variables, loops, functions, lists, dicts, OOP, file I/O &amp; debugging.</div>
+            </div>
+            <div style="background:#FFFFFF; border:1px solid #BAE6FD; border-top:3px solid #0284C7; border-radius:12px; padding:0.85rem 1rem;">
+                <div style="font-weight:700; color:#0B1220; font-size:0.94rem;">🧩 DSA</div>
+                <div style="font-size:0.82rem; color:#475569; margin-top:0.2rem;">Arrays, linked lists, trees, graphs, sorting, hashing, DP &amp; Big-O analysis.</div>
+            </div>
+            <div style="background:#FFFFFF; border:1px solid #99F6E4; border-top:3px solid #0F766E; border-radius:12px; padding:0.85rem 1rem;">
+                <div style="font-weight:700; color:#0B1220; font-size:0.94rem;">📐 Aptitude</div>
+                <div style="font-size:0.82rem; color:#475569; margin-top:0.2rem;">Percentages, time &amp; speed, probability, permutations, series &amp; logic puzzles.</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     if st.session_state["history"]:
         with st.expander(f"Session Triage Log ({len(st.session_state['history'])} routed)", expanded=False):
             hist_df = pd.DataFrame(st.session_state["history"][:20])

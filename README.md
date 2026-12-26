@@ -1,7 +1,18 @@
 # Consistency.AI — Doubt Router (Assignment A4)
 
+Repository: https://github.com/MohammadAbraransar/a4-doubt-router  
+Google Colab: https://colab.research.google.com/github/MohammadAbraransar/a4-doubt-router/blob/main/doubt_router.ipynb
+
 An AI/ML classifier that reads a student's question and routes it to one of three course topics:
 **`Python basics`**, **`DSA`**, or **`Aptitude`**.
+
+### Run Automated Tests
+
+```bash
+pytest -v
+```
+
+Includes **8 automated tests** covering dataset cleanliness (`120` unique rows, `40` per topic), topic routing, blank/non-string validation, probability normalization, zero-token OOV and 1-token weak-match flags, batch routing, and SQLite account authentication.
 
 ## Deliverables Included
 

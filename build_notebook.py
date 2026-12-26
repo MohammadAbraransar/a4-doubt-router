@@ -96,6 +96,8 @@ def main() -> None:
             "    DATA_PATH = Path('student_doubts.csv')\n\n"
             "df = pd.read_csv(DATA_PATH)\n"
             "print('Shape:', df.shape)\n"
+            "print('Missing values:', df.isna().sum().to_dict())\n"
+            "print('Duplicate questions:', int(df['question'].duplicated().sum()))\n"
             "print('\\nClass distribution:')\n"
             "print(df['topic'].value_counts())\n",
             ns,
@@ -205,18 +207,18 @@ def main() -> None:
             "**Takeaway:** Dense semantic embeddings (e.g., `sentence-transformers`), a **confidence / 1-token fallback** to TA review,\n"
             "and more diverse training examples (especially geometry, syllogisms, and coding-decoding puzzles) directly address these failure modes."
         ),
-        md_cell("## 5. Reusable `route(question) -> topic` Function (Including a Real Unseen Near-Tie)"),
+        md_cell("## 5. Reusable `route(question) -> topic` Function (5 Manual Examples)"),
         code_cell(
             "def route(question: str) -> str:\n"
             "    \"\"\"Route a student question to 'Python basics', 'DSA', or 'Aptitude'.\"\"\"\n"
-            "    cleaned = (question or '').strip()\n"
-            "    if not cleaned:\n"
-            "        raise ValueError('Question must be a non-empty string.')\n"
-            "    return str(pipeline.predict([cleaned])[0])\n\n"
+            "    if not isinstance(question, str) or not question.strip():\n"
+            "        raise ValueError('Please provide a non-empty question string.')\n"
+            "    return str(pipeline.predict([question.strip()])[0])\n\n"
             "demo_questions = [\n"
             "    'How do I iterate over a dictionary in Python?',\n"
             "    'How does sliding window optimize maximum sum subarray of size k?',\n"
             "    'A pipe fills a tank in 6 hours. What fraction is filled in 2 hours?',\n"
+            "    'What is the difference between a tuple and a list?',\n"
             "    'Why do I get a KeyError when accessing a missing dictionary entry?',\n"
             "]\n"
             "for q in demo_questions:\n"
@@ -229,7 +231,7 @@ def main() -> None:
         ),
         md_cell(
             "## 6. Save Trained Model Artifact\n\n"
-            "Persists the fitted pipeline for `router.py` and the optional Streamlit demo (`app.py`)."
+            "Persists the fitted pipeline for `router.py` and the Streamlit app (`app.py`)."
         ),
         code_cell(
             "os.makedirs('artifacts', exist_ok=True)\n"
@@ -237,6 +239,17 @@ def main() -> None:
             "print('Saved model to artifacts/doubt_router_model.joblib')\n",
             ns,
             7,
+        ),
+        md_cell(
+            "## 7. Limitations & Next Improvements\n\n"
+            "1. **Small lexical corpus (120 questions):** Unseen terms (geometry, syllogisms, rare Python keywords) "
+            "can leave only filler words like `\"does\"` matched.\n"
+            "2. **Confidence & 1-token TA escalation:** Production routing should escalate questions with `matched_tokens <= 1` "
+            "or max probability `< 0.55` to human review.\n"
+            "3. **Semantic embeddings:** Blending or replacing TF-IDF with sentence embeddings (e.g., `all-MiniLM-L6-v2`) "
+            "handles paraphrases and polysemy (`\"code\"`) far better.\n"
+            "4. **Multi-label support:** Genuine bridge doubts (e.g., *\"Implementing BFS using a Python deque\"*) belong to "
+            "both Python basics and DSA."
         ),
     ]
 
