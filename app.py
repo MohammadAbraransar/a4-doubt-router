@@ -227,16 +227,18 @@ st.markdown(
     """
     <style>
     .block-container {
-        max-width: 1080px;
-        padding-top: 1.5rem;
-        padding-bottom: 2.5rem;
+        max-width: min(1160px, 96vw);
+        padding-top: clamp(0.9rem, 2.5vw, 1.75rem);
+        padding-bottom: clamp(1.5rem, 4vw, 2.75rem);
+        padding-left: clamp(0.75rem, 3vw, 1.5rem);
+        padding-right: clamp(0.75rem, 3vw, 1.5rem);
     }
     .hero-shell {
         background: linear-gradient(128deg, #0B1220 0%, #173B85 55%, #2563EB 100%);
         color: #FFFFFF;
-        padding: 1.6rem 1.85rem;
-        border-radius: 20px;
-        margin-bottom: 1.25rem;
+        padding: clamp(1.1rem, 3vw, 1.85rem) clamp(1.15rem, 3.5vw, 2rem);
+        border-radius: clamp(14px, 2.5vw, 22px);
+        margin-bottom: 1.15rem;
         box-shadow: 0 14px 30px rgba(11, 18, 32, 0.14);
     }
     .hero-kicker {
@@ -244,45 +246,53 @@ st.markdown(
         background: rgba(79, 179, 240, 0.22);
         border: 1px solid rgba(79, 179, 240, 0.45);
         color: #BAE6FD;
-        font-size: 0.74rem;
+        font-size: 0.72rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         padding: 0.2rem 0.65rem;
         border-radius: 999px;
-        margin-bottom: 0.65rem;
+        margin-bottom: 0.6rem;
     }
     .hero-shell h1 {
         margin: 0 0 0.35rem 0;
-        font-size: 2rem;
+        font-size: clamp(1.4rem, 3.8vw, 2.15rem);
         font-weight: 800;
         letter-spacing: -0.02em;
+        line-height: 1.12;
         color: #FFFFFF;
     }
     .hero-shell p {
         margin: 0;
-        font-size: 1rem;
+        font-size: clamp(0.88rem, 1.9vw, 1.02rem);
         color: rgba(255, 255, 255, 0.88);
         max-width: 72ch;
+    }
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+        gap: clamp(0.6rem, 1.6vw, 0.9rem);
+        margin-bottom: 1rem;
     }
     .kpi-card {
         background: #FFFFFF;
         border: 1px solid #D9E2F2;
         border-radius: 14px;
-        padding: 0.9rem 1.1rem;
+        padding: clamp(0.75rem, 2vw, 1rem) clamp(0.85rem, 2vw, 1.15rem);
+        min-width: 0;
     }
     .kpi-label {
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
         color: #475569;
     }
     .kpi-val {
-        font-size: 1.45rem;
+        font-size: clamp(1.2rem, 2.6vw, 1.5rem);
         font-weight: 800;
         color: #0B1220;
-        margin-top: 0.15rem;
+        margin-top: 0.12rem;
     }
     .kpi-sub {
         font-size: 0.78rem;
@@ -293,24 +303,52 @@ st.markdown(
         border: 1px solid #E2E8F0;
         border-left: 4px solid #DC2626;
         border-radius: 12px;
-        padding: 0.9rem 1.1rem;
+        padding: clamp(0.75rem, 2vw, 1rem) clamp(0.85rem, 2.2vw, 1.15rem);
         margin-bottom: 0.7rem;
+        overflow-wrap: anywhere;
     }
     .footer-note {
         text-align: center;
         color: #64748B;
-        font-size: 0.82rem;
+        font-size: 0.8rem;
         margin-top: 1.75rem;
         padding-top: 1rem;
         border-top: 1px solid #D9E2F2;
+        overflow-wrap: anywhere;
+    }
+    div[data-testid="stTabs"] div[role="tablist"] {
+        overflow-x: auto;
+        overflow-y: hidden;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        gap: 0.25rem;
     }
     div[data-testid="stTabs"] button[role="tab"] {
         font-weight: 600;
-        font-size: 0.95rem;
+        font-size: clamp(0.82rem, 1.7vw, 0.95rem);
+        white-space: nowrap;
+        flex: 0 0 auto;
+        padding-inline: clamp(0.6rem, 1.8vw, 1rem);
     }
-    @media (max-width: 640px) {
-        .hero-shell { padding: 1.2rem 1.25rem; }
-        .hero-shell h1 { font-size: 1.5rem; }
+    div.stButton > button {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        min-height: 44px;
+        text-align: left;
+    }
+    @media (max-width: 720px) {
+        .kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        div[data-testid="stHorizontalBlock"] {
+            flex-wrap: wrap;
+        }
+    }
+    @media (max-width: 400px) {
+        .kpi-grid {
+            grid-template-columns: 1fr;
+        }
     }
     </style>
     <div class="hero-shell">
@@ -326,32 +364,33 @@ metrics = load_metrics()
 dataset_df = load_dataset()
 
 if metrics:
-    k1, k2, k3, k4 = st.columns(4)
-    k1.markdown(
-        f"<div class='kpi-card'><div class='kpi-label'>Dataset</div>"
-        f"<div class='kpi-val'>{metrics['dataset_size']} doubts</div>"
-        f"<div class='kpi-sub'>40 per topic (balanced)</div></div>",
+    st.markdown(
+        f"""
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">Dataset</div>
+                <div class="kpi-val">{metrics['dataset_size']} doubts</div>
+                <div class="kpi-sub">40 per topic (balanced)</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Held-Out Test Acc.</div>
+                <div class="kpi-val">{metrics['test_accuracy']:.1%}</div>
+                <div class="kpi-sub">{round(metrics['test_accuracy']*metrics['test_size'])}/{metrics['test_size']} correct (25% split)</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">5-Fold CV (LogReg)</div>
+                <div class="kpi-val">{metrics['cv_5fold_logreg_mean']:.1%}</div>
+                <div class="kpi-sub">&plusmn; {metrics['cv_5fold_logreg_std']:.1%} across folds</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Test Errors Analyzed</div>
+                <div class="kpi-val">{len(metrics['test_errors'])}</div>
+                <div class="kpi-sub">1-token &amp; overlap cases</div>
+            </div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
-    k2.markdown(
-        f"<div class='kpi-card'><div class='kpi-label'>Held-Out Test Acc.</div>"
-        f"<div class='kpi-val'>{metrics['test_accuracy']:.1%}</div>"
-        f"<div class='kpi-sub'>{round(metrics['test_accuracy']*metrics['test_size'])}/{metrics['test_size']} correct (25% split)</div></div>",
-        unsafe_allow_html=True,
-    )
-    k3.markdown(
-        f"<div class='kpi-card'><div class='kpi-label'>5-Fold CV (LogReg)</div>"
-        f"<div class='kpi-val'>{metrics['cv_5fold_logreg_mean']:.1%}</div>"
-        f"<div class='kpi-sub'>± {metrics['cv_5fold_logreg_std']:.1%} across folds</div></div>",
-        unsafe_allow_html=True,
-    )
-    k4.markdown(
-        f"<div class='kpi-card'><div class='kpi-label'>Test Errors Analyzed</div>"
-        f"<div class='kpi-val'>{len(metrics['test_errors'])}</div>"
-        f"<div class='kpi-sub'>OOV &amp; overlap cases</div></div>",
-        unsafe_allow_html=True,
-    )
-    st.write("")
 
 if "doubt_input" not in st.session_state:
     st.session_state["doubt_input"] = STANDARD_SAMPLES[0][1]
